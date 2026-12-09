@@ -31,6 +31,8 @@ python3 -m http.server 8741
   press Enter to zoom to that line and highlight it. The arrow keys pick
   between systems that share a designation. Escape closes the box, and a second
   Escape clears the highlight.
+- **Help.** A card listing these controls opens on the first visit. The ?
+  button in the settings popover opens it again.
 - **Updates.** A new build refreshes the page automatically, keeping the map
   center, zoom, system filters, playback settings and searched line.
 - **URL params.** `?t=8:30&speed=150&paused=1`, or `?live` to open live.
