@@ -217,6 +217,7 @@ panelCss.textContent = `
                       background: rgba(255,255,255,.12); color: #fff; border: 0;
                       border-radius: 6px; padding: 6px; cursor: pointer; }
   #filters .findbtn:hover { background: rgba(255,255,255,.22); }
+  #filters .tools { display: flex; gap: 6px; flex: none; }
   #filters .helpbtn { width: 26px; height: 26px; padding: 0; font: inherit;
                       font-weight: 700; }
   /* The highlighted line, between the day picker and the find button. It takes
@@ -355,7 +356,10 @@ function buildPanel(systems, groups) {
   };
   const topRow = document.createElement("div");
   topRow.className = "toprow";
-  topRow.append(daySel, lineEl, findBtn, helpBtn);
+  const tools = document.createElement("div");
+  tools.className = "tools";
+  tools.append(findBtn, helpBtn);
+  topRow.append(daySel, lineEl, tools);
   filtersEl.append(topRow, modes);
   buildFilters(systems, groups || []);
   setLive(live);
