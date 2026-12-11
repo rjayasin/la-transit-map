@@ -217,6 +217,9 @@ panelCss.textContent = `
                       background: rgba(255,255,255,.12); color: #fff; border: 0;
                       border-radius: 6px; padding: 6px; cursor: pointer; }
   #filters .findbtn:hover { background: rgba(255,255,255,.22); }
+  #filters .tools { display: flex; gap: 6px; flex: none; }
+  #filters .helpbtn { width: 26px; height: 26px; padding: 0; font: inherit;
+                      font-weight: 700; }
   /* The highlighted line, between the day picker and the find button. It takes
      the row's spare width and truncates rather than widening the popover. */
   #filters .line { flex: 1 1 auto; min-width: 0; padding: 4px 8px; border-radius: 6px;
@@ -342,9 +345,21 @@ function buildPanel(systems, groups) {
     filtersEl.classList.remove("open");
     openFind();
   };
+  const helpBtn = document.createElement("button");
+  helpBtn.className = "findbtn helpbtn";
+  helpBtn.title = "what you can do here";
+  helpBtn.setAttribute("aria-label", "help");
+  helpBtn.textContent = "?";
+  helpBtn.onclick = () => {
+    filtersEl.classList.remove("open");
+    openHelp();
+  };
   const topRow = document.createElement("div");
   topRow.className = "toprow";
-  topRow.append(daySel, lineEl, findBtn);
+  const tools = document.createElement("div");
+  tools.className = "tools";
+  tools.append(findBtn, helpBtn);
+  topRow.append(daySel, lineEl, tools);
   filtersEl.append(topRow, modes);
   buildFilters(systems, groups || []);
   setLive(live);
@@ -420,6 +435,125 @@ addEventListener("touchstart", e => {
 for (const el of [bar, filtersEl])
   for (const ev of ["pointerdown", "input"]) el.addEventListener(ev, bumpBar);
 bumpBar();
+
+// ---- help ----
+// A card listing the controls. It opens by itself on the first visit, and the
+// ? button in the settings popover reopens it. Closing it records the visit in
+// localStorage. Wording follows the input: "tap" on a touch screen, "click"
+// otherwise, and keyboard shortcuts only where there is likely a keyboard.
+const HELP_SEEN_KEY = "transit.helpSeen";
+const touchFirst = matchMedia("(pointer: coarse)").matches;
+const modKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+const helpCss = document.createElement("style");
+helpCss.textContent = `
+  #help { position: fixed; inset: 0; display: none; place-items: center;
+          background: rgba(10,10,15,.45); z-index: 10; padding: 16px;
+          box-sizing: border-box; touch-action: pan-y; }
+  #help.open { display: grid; }
+  #help .card { position: relative; width: min(760px, 100%); max-height: 100%;
+                overflow-y: auto; box-sizing: border-box;
+                background: rgba(20,20,25,.94); color: #fff; border-radius: 14px;
+                padding: 20px 22px 18px; backdrop-filter: blur(6px);
+                box-shadow: 0 8px 30px rgba(0,0,0,.4); font-size: 14px;
+                line-height: 1.4; }
+  #help h2 { margin: 0 28px 6px 0; font-size: 18px; }
+  #help .intro { margin: 0 0 14px; opacity: .8; }
+  #help .intro a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  #help .intro a:hover { color: #f0b459; }
+  #help dl { display: grid; grid-template-columns: max-content 1fr;
+             gap: 10px 14px; margin: 0; align-items: baseline; }
+  #help dt { justify-self: start; white-space: nowrap;
+             background: rgba(255,255,255,.12); border-radius: 6px;
+             padding: 2px 8px; font-size: 13px; font-weight: 600; }
+  #help dd { margin: 0; }
+  #help .x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px;
+             background: transparent; color: #fff; border: 0; border-radius: 8px;
+             font-size: 20px; line-height: 1; cursor: pointer; }
+  #help .x:hover { background: rgba(255,255,255,.16); }
+  #help .foot { display: flex; align-items: center; justify-content: space-between;
+                gap: 12px; margin-top: 18px; padding-top: 12px;
+                border-top: 1px solid rgba(255,255,255,.25); }
+  #help .foot span { opacity: .7; font-size: 13px; }
+  #help .ok { flex: none; background: #e8a33d; color: #201800; border: 0;
+              border-radius: 8px; padding: 7px 16px; font: inherit;
+              font-weight: 600; cursor: pointer; }
+  #help .ok:hover { background: #f0b459; }
+  @media (max-width: 520px) {
+    #help { padding: 12px; }
+    #help .card { padding: 18px 16px 14px; }
+    #help dl { grid-template-columns: 1fr; gap: 4px; }
+    #help dd { margin-bottom: 8px; }
+    #help .foot { flex-wrap: wrap; }
+    #help .ok { flex: 1 1 auto; }
+  }
+  /* Phones held sideways: tighter spacing so the footer fits without scrolling. */
+  @media (max-height: 480px) {
+    #help { padding: 8px; }
+    #help .card { padding: 14px 18px 12px; }
+    #help .intro { margin-bottom: 10px; }
+    #help dl { row-gap: 6px; }
+    #help .foot { margin-top: 12px; padding-top: 8px; }
+  }
+`;
+document.head.append(helpCss);
+const tap = touchFirst ? "Tap" : "Click";
+const helpRows = [
+  [touchFirst ? "Drag · Pinch" : "Drag · Scroll",
+   "Pan and zoom. On a trackpad or on mobile, swipe to pan and pinch to zoom."],
+  [`${tap} a vehicle`, `Show its route. ${tap} an empty spot to hide it.`],
+  [touchFirst ? "Double-tap a vehicle" : "Double-click a vehicle",
+   "Keep the map centered on it. Drag the map to stop."],
+  ...touchFirst ? [] : [[`${modKey}F`, "Search for a line by number, such as 720 or A. Esc clears the highlight."]],
+  [touchFirst ? "Slider" : "Space · Slider",
+   "Play or pause, and change the time of day. The menu next to the slider sets speed."],
+  ["Settings ⚙",
+   "Choose Time-lapse or Live, pick a weekday, find a line, and filter transit systems."],
+];
+const helpEl = document.createElement("div");
+helpEl.id = "help";
+helpEl.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <button class="x" aria-label="close">×</button>
+  <h2 id="help-title">LA transit map</h2>
+  <p class="intro">This map shows every scheduled bus and train in the Los Angeles area on
+    <a href="https://www.metro.net/riding/schedules/" target="_blank" rel="noopener">Metro's
+    system map</a>. Each vehicle is placed where its published timetable puts it.</p>
+  <dl></dl>
+  <div class="foot"><span>To open this again, use the ? button in settings.</span>
+    <button class="ok">Got it</button></div>
+</div>`;
+const helpList = helpEl.querySelector("dl");
+for (const [key, text] of helpRows) {
+  const dt = document.createElement("dt"), dd = document.createElement("dd");
+  dt.textContent = key; dd.textContent = text;
+  helpList.append(dt, dd);
+}
+document.body.append(helpEl);
+function openHelp() {
+  helpEl.classList.add("open");
+  helpEl.querySelector(".ok").focus({ preventScroll: true });
+}
+function closeHelp() {
+  helpEl.classList.remove("open");
+  try { localStorage.setItem(HELP_SEEN_KEY, "1"); } catch (e) { /* storage blocked */ }
+}
+helpEl.querySelector(".x").onclick = closeHelp;
+helpEl.querySelector(".ok").onclick = closeHelp;
+// a press on the backdrop closes it; one inside the card does not
+helpEl.addEventListener("pointerdown", e => { if (e.target === helpEl) closeHelp(); });
+// a trackpad pinch over the card would otherwise zoom the page rather than nothing
+helpEl.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+helpEl.addEventListener("gesturestart", e => e.preventDefault());
+// Capture phase, so Escape closes the card without also clearing a found line.
+addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !helpEl.classList.contains("open")) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  closeHelp();
+}, { capture: true });
+// An automatic reload for a new build restores a session already under way.
+let helpSeen = true;
+try { helpSeen = !!localStorage.getItem(HELP_SEEN_KEY); } catch (e) { /* storage blocked */ }
+if (!helpSeen && !resume) openHelp();
 
 // ---- tile pyramid (levels are pixels per map coordinate) ----
 const TILE = 512;
