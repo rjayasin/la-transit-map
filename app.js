@@ -518,7 +518,7 @@ helpEl.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label
     <a href="https://www.metro.net/riding/schedules/" target="_blank" rel="noopener">Metro's
     system map</a>.</p>
   <dl></dl>
-  <div class="foot"><span>To open this again, use the ? button in settings.</span>
+  <div class="foot"><span>To open this again, ${touchFirst ? "use" : "press ? or use"} the ? button in settings.</span>
     <button class="ok">Got it</button></div>
 </div>`;
 const helpList = helpEl.querySelector("dl");
@@ -550,6 +550,16 @@ addEventListener("keydown", e => {
   e.stopImmediatePropagation();
   closeHelp();
 }, { capture: true });
+// ? opens the card and closes it again. Not while typing into a text field,
+// where ? is a character.
+addEventListener("keydown", e => {
+  if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const el = e.target;
+  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+  e.preventDefault();
+  if (helpEl.classList.contains("open")) closeHelp();
+  else { filtersEl.classList.remove("open"); openHelp(); }
+});
 // An automatic reload for a new build restores a session already under way.
 let helpSeen = true;
 try { helpSeen = !!localStorage.getItem(HELP_SEEN_KEY); } catch (e) { /* storage blocked */ }
@@ -1710,6 +1720,15 @@ function startFollow(i) {
   fling = null;
 }
 function followHolding(now) { return !!follow && now - follow.t0 >= FOLLOW_MS; }
+// The ring around a followed vehicle stays FOLLOW_RING_MS from the double-click,
+// then fades out over FOLLOW_RING_FADE_MS. The view's center marks the vehicle
+// from then on. A ring on a vehicle that is only selected does not fade.
+const FOLLOW_RING_MS = 3000, FOLLOW_RING_FADE_MS = 1000;
+function pathRingAlpha(now) {
+  if (!follow) return 1;
+  const t = now - follow.t0 - FOLLOW_RING_MS;
+  return t <= 0 ? 1 : Math.max(0, 1 - t / FOLLOW_RING_FADE_MS);
+}
 function stepFollow(now) {
   if (!follow) return;
   const tr = trips[follow.trip];
@@ -2713,6 +2732,7 @@ function drawFrame(now) {
   const t = simT;
   const s = spriteScale();
   const insetDraws = [];
+  const ringA = pathRingAlpha(now);
   if (view.k !== spriteK) { spriteK = view.k; spriteKAt = now; }
   spriteGridBudget = now - spriteKAt >= SPRITE_SETTLE_MS ? SPRITE_GRIDS_PER_FRAME : 0;
   const step = dt / FADE_SEC;   // opacity change this frame (real time, not sim time)
@@ -2778,11 +2798,12 @@ function drawFrame(now) {
       if (a < 1) ctx.globalAlpha = a;
       drawVehicle(tr.r, x, y, s);
       drawn++;
-      if (i === pathTrip) {   // ring the vehicle whose path is shown
+      if (i === pathTrip && ringA > 0) {   // ring the vehicle whose path is shown
+        ctx.globalAlpha = a * ringA;
         ctx.beginPath(); ctx.arc(x, y, (sp.half + 4) * s, 0, 7);
         ctx.lineWidth = 2 * s; ctx.strokeStyle = "#111"; ctx.stroke();
       }
-      if (a < 1) ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1;
       if (under) ctx.restore();
     }
     // mirror into the DTLA inset panel; see insetPosAt, which the picker goes
@@ -2802,12 +2823,13 @@ function drawFrame(now) {
       if (a < 1) ctx.globalAlpha = a;
       drawVehicle(ri, x, y, s);
       drawn++;
-      if (insetDraws[k+4] === pathTrip) {   // ring the mirror too, so the tap
-        ctx.beginPath();                    // that made the selection is marked
+      if (insetDraws[k+4] === pathTrip && ringA > 0) {   // ring the mirror too, so the
+        ctx.globalAlpha = a * ringA;                     // tap that made the selection
+        ctx.beginPath();                                 // is marked
         ctx.arc(x, y, (sprites[ri].half + 4) * s, 0, 7);
         ctx.lineWidth = 2 * s; ctx.strokeStyle = "#111"; ctx.stroke();
       }
-      if (a < 1) ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
