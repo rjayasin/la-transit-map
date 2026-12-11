@@ -516,7 +516,7 @@ helpEl.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label
   <h2 id="help-title">LA transit map</h2>
   <p class="intro">This map shows every scheduled bus and train in the Los Angeles area on
     <a href="https://www.metro.net/riding/schedules/" target="_blank" rel="noopener">Metro's
-    system map</a>. Each vehicle is placed where its published timetable puts it.</p>
+    system map</a>.</p>
   <dl></dl>
   <div class="foot"><span>To open this again, use the ? button in settings.</span>
     <button class="ok">Got it</button></div>
